@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Árbol binario | Consola</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Consolas, "Courier New", monospace;
+      background: #080b0a;
+      color: #d7e6dc;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 32px 18px;
+      background:
+        radial-gradient(ellipse at top, rgba(28, 67, 45, 0.18), transparent 55%),
+        #080b0a;
+    }
+
+    .window {
+      width: min(100%, 1050px);
+      margin: 0 auto;
+      overflow: hidden;
+      border: 1px solid #29382e;
+      border-radius: 9px;
+      background: #0c100e;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55), 0 0 28px rgba(37, 150, 73, 0.08);
+    }
+
+    .titlebar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 14px;
+      border-bottom: 1px solid #29382e;
+      background: #151a17;
+      color: #9aa79e;
+      font: 12px Arial, sans-serif;
+    }
+
+    .light {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ee6258;
+    }
+
+    .light:nth-child(2) { background: #e6b94f; }
+    .light:nth-child(3) { background: #58bd67; }
+
+    .title {
+      margin-left: 8px;
+    }
+
+    .screen {
+      max-height: calc(100vh - 130px);
+      min-height: 420px;
+      overflow: auto;
+      padding: 20px 22px 16px;
+      scrollbar-color: #3a5442 #0c100e;
+    }
+
+    #output {
+      min-width: max-content;
+      color: #c9d8cd;
+      font-size: 14px;
+      line-height: 1.55;
+      white-space: pre;
+    }
+
+    .line {
+      min-height: 1.55em;
+    }
+
+    .banner {
+      color: #83e89a;
+      font-weight: 700;
+    }
+
+    .section {
+      color: #82d991;
+      font-weight: 700;
+    }
+
+    .prompt {
+      color: #e3c66e;
+    }
+
+    .decision {
+      color: #8ee6a1;
+      font-weight: 700;
+    }
+
+    .muted {
+      color: #79877d;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid #202b23;
+    }
+
+    .input-row label {
+      color: #65cf7d;
+    }
+
+    #answer {
+      width: min(320px, 70vw);
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: #e3c66e;
+      font: inherit;
+      font-size: 14px;
+      caret-color: #83e89a;
+    }
+
+    #answer:disabled {
+      opacity: 0;
+    }
+
+    @media (max-width: 600px) {
+      body { padding: 12px 8px; }
+      .screen { padding: 16px 12px; }
+      #output { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="window">
+    <header class="titlebar" aria-label="Ventana de consola">
+      <span class="light"></span><span class="light"></span><span class="light"></span>
+      <span class="title">ArbolBinario — Consola</span>
+    </header>
+    <section class="screen" aria-label="Salida del programa">
+      <div id="output" aria-live="polite"></div>
+      <form class="input-row" id="inputForm">
+        <label for="answer">&gt;</label>
+        <input id="answer" type="text" autocomplete="off" spellcheck="false" aria-label="Respuesta">
+      </form>
+    </section>
+  </main>
+
+  <script>
+    const root = {
+      id: 1,
+      dato: "¿Tengo examen pronto?",
+      izquierdo: {
+        id: 2,
+        dato: "¿Ya repasé los temas?",
+        izquierdo: { id: 4, dato: "Hacer una actividad", izquierdo: null, derecho: null },
+        derecho: { id: 5, dato: "Estudiar", izquierdo: null, derecho: null }
+      },
+      derecho: {
+        id: 3,
+        dato: "¿Tengo dinero disponible?",
+        izquierdo: { id: 6, dato: "Comprar algo necesario", izquierdo: null, derecho: null },
+        derecho: { id: 7, dato: "Hacer una actividad gratuita", izquierdo: null, derecho: null }
+      }
+    };
+
+    const output = document.getElementById("output");
+    const form = document.getElementById("inputForm");
+    const input = document.getElementById("answer");
+    let activeLine;
+    let phase = "start";
+    let currentNode;
+
+    function writeLine(text, className) {
+      const line = document.createElement("div");
+      line.className = "line" + (className ? " " + className : "");
+      line.textContent = text;
+      output.appendChild(line);
+      scrollToBottom();
+    }
+
+    function beginPrompt(text) {
+      activeLine = document.createElement("div");
+      activeLine.className = "line";
+      const prompt = document.createElement("span");
+      prompt.className = "prompt";
+      prompt.textContent = "    " + text + " (s/n): ";
+      activeLine.appendChild(prompt);
+      output.appendChild(activeLine);
+      input.disabled = false;
+      input.value = "";
+      input.focus();
+      scrollToBottom();
+    }
+
+    function endPrompt(value) {
+      const echo = document.createElement("span");
+      echo.textContent = value;
+      activeLine.appendChild(echo);
+      activeLine = null;
+      writeLine("");
+    }
+
+    function scrollToBottom() {
+      const screen = document.querySelector(".screen");
+      screen.scrollTop = screen.scrollHeight;
+    }
+
+    function countNodes(node) {
+      return node ? 1 + countNodes(node.izquierdo) + countNodes(node.derecho) : 0;
+    }
+
+    function countLeaves(node) {
+      if (!node) return 0;
+      if (!node.izquierdo && !node.derecho) return 1;
+      return countLeaves(node.izquierdo) + countLeaves(node.derecho);
+    }
+
+    function height(node) {
+      return node ? 1 + Math.max(height(node.izquierdo), height(node.derecho)) : 0;
+    }
+
+    function collectRows(node, level, parent, rows) {
+      if (!node) return;
+      const type = level === 0 ? "RAÍZ" : (!node.izquierdo && !node.derecho ? "HOJA" : "NODO");
+      rows.push([
+        String(node.id), type, node.dato, parent,
+        node.izquierdo ? String(node.izquierdo.id) : "-",
+        node.derecho ? String(node.derecho.id) : "-",
+        String(level)
+      ]);
+      collectRows(node.izquierdo, level + 1, String(node.id), rows);
+      collectRows(node.derecho, level + 1, String(node.id), rows);
+    }
+
+    function pad(value, width) {
+      return String(value).padEnd(width, " ");
+    }
+
+    function draw(node, prefix, isLast, branch) {
+      if (!node) return;
+      const connector = branch ? (isLast ? "└── " : "├── ") : "";
+      const label = branch ? "(" + branch + ") " : "";
+      const type = !branch ? "RAÍZ" : (!node.izquierdo && !node.derecho ? "HOJA" : "NODO");
+      writeLine(prefix + connector + label + "[" + node.id + "] " + node.dato + "  <" + type + ">");
+      const nextPrefix = branch ? prefix + (isLast ? "    " : "│   ") : prefix;
+      draw(node.izquierdo, nextPrefix, node.derecho === null, "Sí");
+      draw(node.derecho, nextPrefix, true, "No");
+    }
+
+    function sectionTitle(text) {
+      writeLine("");
+      writeLine("-".repeat(86), "muted");
+      writeLine("  " + text, "section");
+      writeLine("-".repeat(86), "muted");
+    }
+
+    function simulate(title, answers) {
+      writeLine("");
+      writeLine("  " + title);
+      let node = root;
+      let step = 1;
+      while (node.izquierdo || node.derecho) {
+        const yes = answers[step - 1];
+        writeLine("    Paso " + step + " | [" + node.id + "] " + pad(node.dato, 28) +
+          " -> " + (yes ? "Sí (izquierda)" : "No (derecha)"));
+        node = yes ? node.izquierdo : node.derecho;
+        step++;
+      }
+      const decision = document.createElement("div");
+      decision.className = "line decision";
+      decision.textContent = "    >>> DECISIÓN FINAL (hoja [" + node.id + "]): " + node.dato;
+      output.appendChild(decision);
+    }
+
+    function printReport() {
+      writeLine("=".repeat(86), "banner");
+      writeLine("   MI PRIMER ÁRBOL BINARIO  |  Sistema de decisiones: ¿Qué hago hoy?", "banner");
+      writeLine("   Módulo: Artificial Intelligence with Machine Learning in Java", "banner");
+      writeLine("=".repeat(86), "banner");
+
+      sectionTitle("1. ESTRUCTURA DEL ÁRBOL");
+      draw(root, "  ", true, "");
+
+      sectionTitle("2. TABLA DE NODOS");
+      writeLine("  " + pad("N°", 4) + " " + pad("TIPO", 6) + " " + pad("DATO", 30) + " " +
+        pad("PADRE", 6) + " " + pad("H.IZQ", 6) + " " + pad("H.DER", 6) + " " + pad("NIVEL", 5));
+      const rows = [];
+      collectRows(root, 0, "-", rows);
+      rows.forEach(function (row) {
+        writeLine("  " + pad(row[0], 4) + " " + pad(row[1], 6) + " " + pad(row[2], 30) + " " +
+          pad(row[3], 6) + " " + pad(row[4], 6) + " " + pad(row[5], 6) + " " + pad(row[6], 5));
+      });
+
+      sectionTitle("3. ELEMENTOS DEL ÁRBOL");
+      const total = countNodes(root);
+      const leaves = countLeaves(root);
+      writeLine("  Nodo raíz ........... [" + root.id + "] " + root.dato);
+      writeLine("  Hijo izquierdo ...... [" + root.izquierdo.id + "] " + root.izquierdo.dato);
+      writeLine("  Hijo derecho ........ [" + root.derecho.id + "] " + root.derecho.dato);
+      writeLine("  Total de nodos ...... " + total);
+      writeLine("  Nodos internos ...... " + (total - leaves) + " (raíz incluida)");
+      writeLine("  Hojas ............... " + leaves + " (decisiones finales)");
+      writeLine("  Altura (niveles) .... " + height(root));
+
+      sectionTitle("4. SIMULACIÓN DE DECISIONES");
+      simulate("Caso A: tengo examen y todavía no repaso", [true, false]);
+      simulate("Caso B: no tengo examen y sí tengo dinero", [false, true]);
+      writeLine("");
+      beginPrompt("¿Quieres probar el sistema tú mismo?");
+      phase = "start";
+    }
+
+    function parseAnswer(value) {
+      const answer = value.trim().toLocaleLowerCase("es");
+      if (answer === "s" || answer === "si" || answer === "sí") return true;
+      if (answer === "n" || answer === "no") return false;
+      return null;
+    }
+
+    function askCurrentQuestion() {
+      beginPrompt("[" + currentNode.id + "] " + currentNode.dato);
+    }
+
+    function finish() {
+      writeLine("");
+      writeLine("=".repeat(86), "banner");
+      writeLine("   Fin del programa", "banner");
+      writeLine("=".repeat(86), "banner");
+      input.disabled = true;
+      phase = "finished";
+    }
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (input.disabled || phase === "finished") return;
+      const value = input.value;
+      endPrompt(value);
+      const answer = parseAnswer(value);
+
+      if (answer === null) {
+        writeLine("    Respuesta no válida. Escribe s (Sí) o n (No).");
+        if (phase === "decision") askCurrentQuestion();
+        else if (phase === "repeat") beginPrompt("¿Quieres decidir otra vez?");
+        else beginPrompt("¿Quieres probar el sistema tú mismo?");
+        return;
+      }
+
+      if (phase === "start") {
+        if (!answer) {
+          finish();
+          return;
+        }
+        currentNode = root;
+        phase = "decision";
+        askCurrentQuestion();
+        return;
+      }
+
+      if (phase === "decision") {
+        currentNode = answer ? currentNode.izquierdo : currentNode.derecho;
+        if (currentNode.izquierdo || currentNode.derecho) {
+          askCurrentQuestion();
+        } else {
+          const decision = document.createElement("div");
+          decision.className = "line decision";
+          decision.textContent = "    >>> DECISIÓN FINAL (hoja [" + currentNode.id + "]): " + currentNode.dato;
+          output.appendChild(decision);
+          writeLine("");
+          phase = "repeat";
+          beginPrompt("¿Quieres decidir otra vez?");
+        }
+        return;
+      }
+
+      if (phase === "repeat") {
+        if (answer) {
+          currentNode = root;
+          phase = "decision";
+          askCurrentQuestion();
+        } else {
+          finish();
+        }
+      }
+    });
+
+    printReport();
+  </script>
+</body>
+</html>
